@@ -35,6 +35,12 @@ jobs:
             sed -i '/android {/a \    lintOptions { checkReleaseBuilds false; abortOnError false }' android/app/build.gradle
           fi
 
+      - name: Add Internet Permission
+        run: |
+          if ! grep -q "android.permission.INTERNET" android/app/src/main/AndroidManifest.xml; then
+            sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          fi
+
       - name: Get packages
         run: flutter pub get
 
