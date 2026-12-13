@@ -32,10 +32,10 @@ class GloomAdminApp extends StatelessWidget {
       title: 'Gloom Admin',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF0F0A14),
+        scaffoldBackgroundColor: const Color(0xFF0E1117),
         colorScheme: const ColorScheme.dark(
-          primary: Color(0xFFEC4899),
-          secondary: Color(0xFF8B5CF6),
+          primary: Color(0xFF38BDF8),
+          secondary: Color(0xFF10B981),
         ),
       ),
       home: const AdminHomePage(),
@@ -103,8 +103,10 @@ class _AdminHomePageState extends State<AdminHomePage> {
             '';
 
         if (ogTitle.isNotEmpty) {
-          _nameCtrl.text =
-              ogTitle.replaceAll('| Daraz.lk', '').replaceAll('- Daraz.lk', '').trim();
+          _nameCtrl.text = ogTitle
+              .replaceAll('| Daraz.lk', '')
+              .replaceAll('- Daraz.lk', '')
+              .trim();
         }
         if (ogDesc.isNotEmpty) {
           _descCtrl.text = ogDesc.trim();
@@ -114,19 +116,19 @@ class _AdminHomePageState extends State<AdminHomePage> {
               ogImage.startsWith('//') ? 'https:$ogImage' : ogImage;
         }
 
-        // Try to detect Rs. price in page text
-        final priceMatch =
-            RegExp(r'Rs\.?\s?[\d,]+').firstMatch(response.body);
+        final priceMatch = RegExp(r'Rs\.?\s?[\d,]+').firstMatch(response.body);
         if (priceMatch != null) {
           _priceCtrl.text = priceMatch.group(0) ?? '';
         }
 
         _showMsg('Details fetched! Review and tap Publish.');
       } else {
-        _showMsg('Could not auto-fetch (status ${response.statusCode}). Fill fields manually.');
+        _showMsg(
+            'Could not auto-fetch (status ${response.statusCode}). Fill fields manually.');
       }
     } catch (e) {
-      _showMsg('Auto-fetch blocked by Daraz or network error. Fill fields manually.');
+      _showMsg(
+          'Auto-fetch blocked by Daraz or network error. Fill fields manually.');
     } finally {
       setState(() => _isFetching = false);
     }
@@ -187,21 +189,24 @@ class _AdminHomePageState extends State<AdminHomePage> {
   void _showMsg(String msg) {
     setState(() => _statusMsg = msg);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: const Color(0xFFDB2777)),
+      SnackBar(
+        content: Text(msg, style: const TextStyle(color: Colors.white)),
+        backgroundColor: const Color(0xFF1E293B),
+      ),
     );
   }
 
   Widget _glassCard({required Widget child}) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(18),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
         child: Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.07),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withOpacity(0.14)),
+            color: const Color(0xFF161B22).withOpacity(0.85),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.white.withOpacity(0.1)),
           ),
           child: child,
         ),
@@ -213,15 +218,21 @@ class _AdminHomePageState extends State<AdminHomePage> {
     return InputDecoration(
       labelText: label,
       hintText: hint,
+      labelStyle: const TextStyle(color: Color(0xFFCBD5E1)),
+      hintStyle: const TextStyle(color: Color(0xFF64748B)),
       filled: true,
-      fillColor: Colors.black.withOpacity(0.25),
+      fillColor: const Color(0xFF0D1117),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: Colors.white.withOpacity(0.15)),
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Colors.white.withOpacity(0.14)),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: Colors.white.withOpacity(0.12)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF38BDF8), width: 1.5),
       ),
     );
   }
@@ -230,16 +241,19 @@ class _AdminHomePageState extends State<AdminHomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Gloom Admin', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.transparent,
+        title: const Text(
+          'Gloom Admin',
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        ),
+        backgroundColor: const Color(0xFF0E1117),
         elevation: 0,
       ),
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF1A0B2E), Color(0xFF0F0A14), Color(0xFF2D1029)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0E1117), Color(0xFF131A26)],
           ),
         ),
         child: SafeArea(
@@ -252,8 +266,11 @@ class _AdminHomePageState extends State<AdminHomePage> {
                   children: [
                     TextField(
                       controller: _linkCtrl,
-                      decoration: _inputDec('Daraz Product / Affiliate Link',
-                          hint: 'https://www.daraz.lk/products/...'),
+                      style: const TextStyle(color: Colors.white),
+                      decoration: _inputDec(
+                        'Daraz Product / Affiliate Link',
+                        hint: 'https://www.daraz.lk/products/...',
+                      ),
                     ),
                     const SizedBox(height: 12),
                     ElevatedButton.icon(
@@ -262,15 +279,26 @@ class _AdminHomePageState extends State<AdminHomePage> {
                           ? const SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
-                          : const Icon(Icons.auto_awesome),
-                      label: Text(_isFetching ? 'Fetching...' : 'Paste & Auto-Fetch'),
+                          : const Icon(Icons.auto_awesome, color: Colors.white),
+                      label: Text(
+                        _isFetching ? 'Fetching...' : 'Paste & Auto-Fetch',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF8B5CF6),
+                        backgroundColor: const Color(0xFF0284C7),
+                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
                     ),
@@ -278,7 +306,10 @@ class _AdminHomePageState extends State<AdminHomePage> {
                       const SizedBox(height: 10),
                       Text(
                         _statusMsg!,
-                        style: const TextStyle(color: Colors.pinkAccent, fontSize: 12),
+                        style: const TextStyle(
+                          color: Color(0xFF38BDF8),
+                          fontSize: 13,
+                        ),
                       ),
                     ],
                   ],
@@ -291,8 +322,9 @@ class _AdminHomePageState extends State<AdminHomePage> {
                   children: [
                     DropdownButtonFormField<String>(
                       value: _selectedCategory,
+                      style: const TextStyle(color: Colors.white),
                       decoration: _inputDec('Category'),
-                      dropdownColor: const Color(0xFF1F122E),
+                      dropdownColor: const Color(0xFF1E293B),
                       items: categoryLabels.entries
                           .map((e) => DropdownMenuItem(
                                 value: e.key,
@@ -304,35 +336,57 @@ class _AdminHomePageState extends State<AdminHomePage> {
                       },
                     ),
                     const SizedBox(height: 12),
-                    TextField(controller: _nameCtrl, decoration: _inputDec('Product Name')),
+                    TextField(
+                      controller: _nameCtrl,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: _inputDec('Product Name'),
+                    ),
                     const SizedBox(height: 12),
-                    TextField(controller: _priceCtrl, decoration: _inputDec('Price (LKR)', hint: 'Rs. 1,391')),
+                    TextField(
+                      controller: _priceCtrl,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: _inputDec('Price (LKR)', hint: 'Rs. 1,391'),
+                    ),
                     const SizedBox(height: 12),
-                    TextField(controller: _imageCtrl, decoration: _inputDec('Photo URL')),
+                    TextField(
+                      controller: _imageCtrl,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: _inputDec('Photo URL'),
+                    ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _descCtrl,
+                      style: const TextStyle(color: Colors.white),
                       maxLines: 3,
                       decoration: _inputDec('Short Description'),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _shadesCtrl,
-                      decoration: _inputDec('Color Shades (Optional)', hint: '#e11d48, #db2777'),
+                      style: const TextStyle(color: Colors.white),
+                      decoration: _inputDec(
+                        'Color Shades (Optional)',
+                        hint: '#e11d48, #db2777',
+                      ),
                     ),
                     const SizedBox(height: 18),
                     ElevatedButton(
                       onPressed: _isPublishing ? null : _publishProduct,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFEC4899),
+                        backgroundColor: const Color(0xFF10B981),
+                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 15),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
                       child: Text(
                         _isPublishing ? 'Publishing...' : 'Publish to Gloom',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],
