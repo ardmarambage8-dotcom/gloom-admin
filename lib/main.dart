@@ -1,9 +1,10 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:html/parser.dart' as html_parser;
+import 'package:image_picker/image_picker.dart';
 
 void main() {
   runApp(const GloomAdminApp());
@@ -51,86 +52,81 @@ class AdminHomePage extends StatefulWidget {
 }
 
 class _AdminHomePageState extends State<AdminHomePage> {
+  final _rawCtrl = TextEditingController();
   final _linkCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
   final _priceCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
-  final _imageCtrl = TextEditingController();
   final _shadesCtrl = TextEditingController();
 
+  final ImagePicker _picker = ImagePicker();
+  Uint8List? _selectedImageBytes;
+  String? _imageDataUrl;
+
   String _selectedCategory = 'hair';
-  bool _isFetching = false;
   bool _isPublishing = false;
   String? _statusMsg;
 
-  Future<void> _pasteAndFetch() async {
+  Future<void> _smartPaste() async {
     final clip = await Clipboard.getData(Clipboard.kTextPlain);
-    if (clip?.text != null && clip!.text!.trim().isNotEmpty) {
-      _linkCtrl.text = clip.text!.trim();
-    }
-    if (_linkCtrl.text.trim().isEmpty) {
-      _showMsg('Please paste a Daraz product link first.');
+    final raw = (clip?.text ?? _rawCtrl.text).trim();
+    if (raw.isEmpty) {
+      _showMsg('Clipboard is empty. Copy a Daraz link/share text first.');
       return;
     }
+    _rawCtrl.text = raw;
 
-    setState(() {
-      _isFetching = true;
-      _statusMsg = 'Fetching product details...';
-    });
+    // Extract URL
+    final urlMatch = RegExp(r'https?://\S+').firstMatch(raw);
+    if (urlMatch != null) {
+      _linkCtrl.text = urlMatch.group(0)!.trim();
+    }
 
+    // Extract Price (Rs. 1,391 / LKR 1,391)
+    final priceMatch =
+        RegExp(r'(?:Rs\.?|LKR)\s?[\d,]+(?:\.\d{1,2})?', caseSensitive: false)
+            .firstMatch(raw);
+    if (priceMatch != null) {
+      _priceCtrl.text = priceMatch.group(0)!.trim();
+    }
+
+    // Extract Product Name (remove URL, price, separators)
+    String cleaned = raw;
+    if (urlMatch != null) cleaned = cleaned.replaceAll(urlMatch.group(0)!, '');
+    if (priceMatch != null) {
+      cleaned = cleaned.replaceAll(priceMatch.group(0)!, '');
+    }
+    cleaned = cleaned
+        .replaceAll(RegExp(r'\s*\|\s*'), ' ')
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .trim();
+
+    if (cleaned.isNotEmpty) {
+      _nameCtrl.text = cleaned;
+    }
+
+    _showMsg('Extracted! Pick a photo from Gallery and tap Publish.');
+  }
+
+  Future<void> _pickPhoto() async {
     try {
-      final uri = Uri.parse(_linkCtrl.text.trim());
-      final response = await http.get(uri, headers: {
-        'User-Agent':
-            'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
-      }).timeout(const Duration(seconds: 12));
+      final XFile? file = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 720,
+        maxHeight: 720,
+        imageQuality: 70,
+      );
+      if (file == null) return;
 
-      if (response.statusCode == 200) {
-        final doc = html_parser.parse(response.body);
-
-        final ogTitle = doc
-                .querySelector('meta[property="og:title"]')
-                ?.attributes['content'] ??
-            doc.querySelector('title')?.text ??
-            '';
-        final ogDesc = doc
-                .querySelector('meta[property="og:description"]')
-                ?.attributes['content'] ??
-            '';
-        final ogImage = doc
-                .querySelector('meta[property="og:image"]')
-                ?.attributes['content'] ??
-            '';
-
-        if (ogTitle.isNotEmpty) {
-          _nameCtrl.text = ogTitle
-              .replaceAll('| Daraz.lk', '')
-              .replaceAll('- Daraz.lk', '')
-              .trim();
-        }
-        if (ogDesc.isNotEmpty) {
-          _descCtrl.text = ogDesc.trim();
-        }
-        if (ogImage.isNotEmpty) {
-          _imageCtrl.text =
-              ogImage.startsWith('//') ? 'https:$ogImage' : ogImage;
-        }
-
-        final priceMatch = RegExp(r'Rs\.?\s?[\d,]+').firstMatch(response.body);
-        if (priceMatch != null) {
-          _priceCtrl.text = priceMatch.group(0) ?? '';
-        }
-
-        _showMsg('Details fetched! Review and tap Publish.');
-      } else {
-        _showMsg(
-            'Could not auto-fetch (status ${response.statusCode}). Fill fields manually.');
-      }
+      final bytes = await file.readAsBytes();
+      final base64Str = base64Encode(bytes);
+      setState(() {
+        _selectedImageBytes = bytes;
+        _imageDataUrl = 'data:image/jpeg;base64,$base64Str';
+      });
+      _showMsg('Photo ready!');
     } catch (e) {
-      _showMsg(
-          'Auto-fetch blocked by Daraz or network error. Fill fields manually.');
-    } finally {
-      setState(() => _isFetching = false);
+      _showMsg('Could not pick photo: $e');
     }
   }
 
@@ -139,6 +135,10 @@ class _AdminHomePageState extends State<AdminHomePage> {
         _priceCtrl.text.trim().isEmpty ||
         _linkCtrl.text.trim().isEmpty) {
       _showMsg('Name, Price, and Daraz Link are required.');
+      return;
+    }
+    if (_imageDataUrl == null) {
+      _showMsg('Please pick a product photo from Gallery.');
       return;
     }
 
@@ -156,7 +156,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
       'name': _nameCtrl.text.trim(),
       'price': _priceCtrl.text.trim(),
       'desc': _descCtrl.text.trim(),
-      'image': _imageCtrl.text.trim(),
+      'image': _imageDataUrl,
       'link': _linkCtrl.text.trim(),
       'shades': shades,
     };
@@ -170,12 +170,16 @@ class _AdminHomePageState extends State<AdminHomePage> {
 
       if (res.statusCode == 200) {
         _showMsg('Published to Gloom website!');
-        _linkCtrl.clear();
-        _nameCtrl.clear();
-        _priceCtrl.clear();
-        _descCtrl.clear();
-        _imageCtrl.clear();
-        _shadesCtrl.clear();
+        setState(() {
+          _rawCtrl.clear();
+          _linkCtrl.clear();
+          _nameCtrl.clear();
+          _priceCtrl.clear();
+          _descCtrl.clear();
+          _shadesCtrl.clear();
+          _selectedImageBytes = null;
+          _imageDataUrl = null;
+        });
       } else {
         _showMsg('Publish failed (${res.statusCode}).');
       }
@@ -204,7 +208,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
         child: Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: const Color(0xFF161B22).withOpacity(0.85),
+            color: const Color(0xFF161B22).withOpacity(0.88),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: Colors.white.withOpacity(0.1)),
           ),
@@ -265,29 +269,22 @@ class _AdminHomePageState extends State<AdminHomePage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     TextField(
-                      controller: _linkCtrl,
-                      style: const TextStyle(color: Colors.white),
+                      controller: _rawCtrl,
+                      maxLines: 2,
+                      style: const TextStyle(color: Colors.white, fontSize: 13),
                       decoration: _inputDec(
-                        'Daraz Product / Affiliate Link',
-                        hint: 'https://www.daraz.lk/products/...',
+                        'Daraz Share Text / Link',
+                        hint: 'Paste from Daraz Share -> Copy',
                       ),
                     ),
                     const SizedBox(height: 12),
                     ElevatedButton.icon(
-                      onPressed: _isFetching ? null : _pasteAndFetch,
-                      icon: _isFetching
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.auto_awesome, color: Colors.white),
-                      label: Text(
-                        _isFetching ? 'Fetching...' : 'Paste & Auto-Fetch',
-                        style: const TextStyle(
+                      onPressed: _smartPaste,
+                      icon: const Icon(Icons.content_paste_go,
+                          color: Colors.white),
+                      label: const Text(
+                        'Smart Paste & Extract',
+                        style: TextStyle(
                           color: Colors.white,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
@@ -320,6 +317,37 @@ class _AdminHomePageState extends State<AdminHomePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (_selectedImageBytes != null) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.memory(
+                          _selectedImageBytes!,
+                          height: 180,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    OutlinedButton.icon(
+                      onPressed: _pickPhoto,
+                      icon: const Icon(Icons.photo_library_outlined,
+                          color: Color(0xFF38BDF8)),
+                      label: Text(
+                        _selectedImageBytes == null
+                            ? 'Pick Photo from Gallery'
+                            : 'Change Photo',
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFF38BDF8)),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     DropdownButtonFormField<String>(
                       value: _selectedCategory,
                       style: const TextStyle(color: Colors.white),
@@ -349,16 +377,16 @@ class _AdminHomePageState extends State<AdminHomePage> {
                     ),
                     const SizedBox(height: 12),
                     TextField(
-                      controller: _imageCtrl,
+                      controller: _linkCtrl,
                       style: const TextStyle(color: Colors.white),
-                      decoration: _inputDec('Photo URL'),
+                      decoration: _inputDec('Daraz Affiliate Link'),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _descCtrl,
                       style: const TextStyle(color: Colors.white),
                       maxLines: 3,
-                      decoration: _inputDec('Short Description'),
+                      decoration: _inputDec('Short Description (Optional)'),
                     ),
                     const SizedBox(height: 12),
                     TextField(
